@@ -1,0 +1,319 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String           @id @default(uuid())
+  email        String           @unique
+  passwordHash String
+  fullName     String
+  role         String           @default("MERCHANT_OWNER") // ADMIN, MERCHANT_OWNER, MERCHANT_STAFF, DEVELOPER
+  memberships  MerchantMember[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+}
+
+model Merchant {
+  id                 String                    @id @default(uuid())
+  organizationName   String
+  businessEmail      String                    @unique
+  businessPhone      String
+  businessCategory   String
+  subscriptionStatus String                    @default("ACTIVE")
+  accountStatus      String                    @default("ACTIVE") // ACTIVE, SUSPENDED
+  members            MerchantMember[]
+  apiKeys            ApiKey[]
+  paymentRequests    PaymentRequest[]
+  verifications      PaymentVerification[]
+  transactions       Transaction[]
+  receivingAccounts  MerchantReceivingAccount[]
+  providerConfigs    ProviderConfiguration[]
+  webhookEndpoints   WebhookEndpoint[]
+  subscriptions      Subscription[]
+  auditLogs          AuditLog[]
+  checkoutSessions   CheckoutSession[]
+  checkoutConfig     CheckoutConfiguration?
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+}
+
+model MerchantMember {
+  id         String   @id @default(uuid())
+  merchantId String
+  userId     String
+  role       String   // OWNER, STAFF, DEVELOPER
+  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([merchantId, userId])
+}
+
+model ApiKey {
+  id          String    @id @default(uuid())
+  merchantId  String
+  name        String
+  keyPrefix   String
+  keyHash     String    @unique
+  environment String    @default("SANDBOX") // SANDBOX, PRODUCTION / TEST, LIVE
+  lastUsedAt  DateTime?
+  isRevoked   Boolean   @default(false)
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+  merchant    Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+}
+
+model PaymentProvider {
+  id                      String   @id @default(uuid())
+  code                    String   @unique // CBE, BOA, DASHEN, AWASH, WEGAGEN, TELEBIRR, MPESA, SIINQEE, BUNNA
+  name                    String
+  category                String   @default("BANK") // BANK, MOBILE_MONEY
+  status                  String   @default("ACTIVE") // ACTIVE, BETA, GEO_RESTRICTED, NOT_CONFIGURED, MAINTENANCE
+  defaultEndpoint         String?
+  verificationMethods     String   @default("REFERENCE,RECEIPT_URL,RECEIPT_UPLOAD") // Comma-separated
+  supportedCurrencies     String   @default("ETB")
+  requiresReceivingAccount Boolean  @default(true)
+  description             String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model ProviderConfiguration {
+  id             String   @id @default(uuid())
+  merchantId     String
+  providerCode   String
+  isEnabled      Boolean  @default(true)
+  customEndpoint String?
+  timeoutMs      Int      @default(10000)
+  customSettings String?  // JSON metadata
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  merchant       Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@unique([merchantId, providerCode])
+  @@index([merchantId])
+}
+
+model MerchantReceivingAccount {
+  id                String   @id @default(uuid())
+  merchantId        String
+  providerCode      String   // CBE, BOA, etc.
+  accountName       String
+  accountNumber     String
+  accountIdentifier String?  // e.g. Telebirr shortcode or account suffix
+  isDefault         Boolean  @default(false)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  merchant          Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId, providerCode])
+}
+
+model PaymentRequest {
+  id                   String                @id @default(uuid())
+  merchantId           String
+  reference            String                // External or order reference
+  amount               Decimal               @db.Decimal(12, 2)
+  currency             String                @default("ETB")
+  description          String?
+  customerReference    String?
+  metadata             String?               // JSON metadata
+  status               String                @default("PENDING") // PENDING, PROCESSING, VERIFIED, UNVERIFIED, REVIEW_REQUIRED, FAILED, EXPIRED, CANCELLED
+  expiresAt            DateTime
+  matchedTransactionId String?
+  matchedAt            DateTime?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  merchant             Merchant              @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  verifications        PaymentVerification[]
+  checkoutSessions     CheckoutSession[]
+
+  @@unique([merchantId, reference])
+  @@index([merchantId, status])
+}
+
+model PaymentVerification {
+  id                  String             @id @default(uuid())
+  merchantId          String
+  paymentRequestId    String
+  providerCode        String
+  evidenceType        String             // TRANSACTION_REFERENCE, RECEIPT_URL, RECEIPT_UPLOAD
+  evidenceValue       String             // Reference string, URL, or image storage path
+  status              String             @default("PENDING") // PENDING, PROCESSING, VERIFIED, UNVERIFIED, REVIEW_REQUIRED, FAILED, EXPIRED
+  failureReason       String?
+  ruleResults         String?            // JSON
+  rawProviderResponse String?            // JSON
+  transactionId       String?
+  verifiedAt          DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  paymentRequest      PaymentRequest     @relation(fields: [paymentRequestId], references: [id], onDelete: Cascade)
+  merchant            Merchant           @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  transaction         Transaction?       @relation(fields: [transactionId], references: [id])
+  matches             TransactionMatch[]
+
+  @@index([merchantId, status])
+  @@index([paymentRequestId])
+}
+
+model Transaction {
+  id                   String                @id @default(uuid())
+  merchantId           String
+  providerCode         String                // CBE, BOA, etc.
+  transactionReference String                // Native bank transaction ref
+  normalizedReference  String                // Uppercase, trimmed
+  amount               Decimal               @db.Decimal(12, 2)
+  currency             String                @default("ETB")
+  senderName           String?
+  senderAccount        String?
+  receiverName         String?
+  receiverAccount      String?
+  transactionDate      DateTime?
+  transactionStatus    String                @default("COMPLETED") // COMPLETED, PENDING, FAILED
+  rawResponse          String?               // JSON
+  isUsed               Boolean               @default(true)
+  paymentRequestId     String?
+  createdAt            DateTime              @default(now())
+  merchant             Merchant              @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  verifications        PaymentVerification[]
+  matches              TransactionMatch[]
+
+  @@unique([providerCode, normalizedReference]) // Prevents duplicate transaction usage globally across provider
+  @@index([merchantId])
+  @@index([providerCode, normalizedReference])
+}
+
+model TransactionMatch {
+  id             String              @id @default(uuid())
+  verificationId String
+  paymentRequestId String
+  transactionId  String
+  amountMatched  Boolean
+  receiverMatched Boolean
+  dateMatched    Boolean
+  statusMatched  Boolean
+  confidenceScore Float               @default(1.0)
+  decision       String              // VERIFIED, REJECTED, REVIEW_REQUIRED
+  ruleDetails    String?             // JSON
+  createdAt      DateTime            @default(now())
+  verification   PaymentVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  transaction    Transaction         @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([verificationId])
+  @@index([transactionId])
+}
+
+model WebhookEndpoint {
+  id          String            @id @default(uuid())
+  merchantId  String
+  url         String
+  secret      String
+  description String?
+  events      String            // Comma-separated: payment.verified,payment.failed,payment.review_required
+  isActive    Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  merchant    Merchant          @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  deliveries  WebhookDelivery[]
+
+  @@index([merchantId])
+}
+
+model WebhookDelivery {
+  id                String          @id @default(uuid())
+  merchantId        String
+  webhookEndpointId String
+  eventType         String
+  eventId           String
+  payload           String          // JSON
+  statusCode        Int?
+  responseBody      String?
+  status            String          @default("PENDING") // PENDING, SUCCESS, FAILED
+  attemptCount      Int             @default(0)
+  nextRetryAt       DateTime?
+  error             String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  webhookEndpoint   WebhookEndpoint @relation(fields: [webhookEndpointId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+  @@index([webhookEndpointId])
+}
+
+model Subscription {
+  id                 String   @id @default(uuid())
+  merchantId         String
+  plan               String   @default("STARTER") // FREE, STARTER, PRO, ENTERPRISE
+  status             String   @default("ACTIVE")
+  currentPeriodStart DateTime @default(now())
+  currentPeriodEnd   DateTime
+  createdAt          DateTime @default(now())
+  merchant           Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+}
+
+model AuditLog {
+  id           String    @id @default(uuid())
+  merchantId   String?
+  userId       String?
+  action       String
+  resourceType String
+  resourceId   String?
+  details      String?   // JSON
+  ipAddress    String?
+  createdAt    DateTime  @default(now())
+  user         User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  merchant     Merchant? @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+  @@index([userId])
+}
+
+model CheckoutSession {
+  id               String         @id @default(uuid())
+  merchantId       String
+  paymentRequestId String
+  sessionToken     String         @unique
+  status           String         @default("AWAITING_PAYMENT") // CREATED, AWAITING_PAYMENT, EVIDENCE_SUBMITTED, VERIFYING, VERIFIED, UNVERIFIED, REVIEW_REQUIRED, EXPIRED, CANCELLED
+  returnUrl        String?
+  cancelUrl        String?
+  expiresAt        DateTime
+  completedAt      DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  merchant         Merchant       @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  paymentRequest   PaymentRequest @relation(fields: [paymentRequestId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+  @@index([paymentRequestId])
+  @@index([sessionToken])
+  @@index([status])
+}
+
+model CheckoutConfiguration {
+  id                String   @id @default(uuid())
+  merchantId        String   @unique
+  organizationName  String?
+  logoUrl           String?
+  brandColor        String   @default("#5547E8")
+  description       String?
+  supportEmail      String?
+  supportPhone      String?
+  allowedProviders  String?  // Comma-separated: CBE,BOA,DASHEN,AWASH,TELEBIRR,MPESA
+  allowedReturnUrls String?  // Comma-separated or JSON list of URL prefixes
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  merchant          Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+}

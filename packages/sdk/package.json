@@ -1,0 +1,26 @@
+{
+  "name": "@easypay/sdk",
+  "version": "1.0.0",
+  "description": "Official EasyPay SDK for Node.js, TypeScript, and Browser. Connect any Ethiopian business, university, or e-commerce website to EasyPay Hosted Checkout in 3 lines of code.",
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "keywords": [
+    "easypay",
+    "ethiopia",
+    "payment",
+    "telebirr",
+    "cbe",
+    "pvaas",
+    "checkout"
+  ],
+  "author": "EasyPay Engineering",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.4.5",
+    "@types/node": "^20.12.12"
+  }
+}

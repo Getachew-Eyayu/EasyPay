@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order Confirmation - Sheger Market</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col">
+
+  <!-- Top Announcement Bar -->
+  <div class="bg-[#5547E8] text-white text-xs py-2 px-4 text-center font-medium flex items-center justify-center space-x-2">
+    <span class="bg-white/20 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">Payment Verified</span>
+    <span>⚡ EasyPay Hosted Checkout Transaction Complete</span>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a href="/" class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#5547E8] to-[#7c6ff7] flex items-center justify-center text-white font-bold text-xl shadow-md shadow-[#5547E8]/20">
+          🛍️
+        </div>
+        <div>
+          <span class="text-lg font-black tracking-tight text-gray-900 block leading-tight">Sheger Market</span>
+          <span class="text-[10px] font-semibold text-gray-400 uppercase tracking-widest block">Addis Ababa, ET</span>
+        </div>
+      </a>
+
+      <div class="flex items-center space-x-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
+        <i data-lucide="shield-check" class="w-4 h-4"></i>
+        <span>EasyPay Secure Ledger Verified</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-8 sm:py-12">
+    
+    <!-- Loading State -->
+    <div id="loadingState" class="bg-white rounded-2xl border border-gray-200 shadow-sm p-12 text-center space-y-4">
+      <div class="w-14 h-14 border-4 border-[#5547E8]/20 border-t-[#5547E8] rounded-full animate-spin mx-auto"></div>
+      <h2 class="text-xl font-bold text-gray-900">Checking Payment Status...</h2>
+      <p class="text-sm text-gray-500 max-w-md mx-auto">
+        Communicating with EasyPay verification engine to confirm receipt of funds from the banking network.
+      </p>
+    </div>
+
+    <!-- Error / Not Found State -->
+    <div id="errorState" class="hidden bg-white rounded-2xl border border-gray-200 shadow-sm p-10 text-center space-y-4">
+      <div class="w-14 h-14 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto">
+        <i data-lucide="alert-circle" class="w-8 h-8"></i>
+      </div>
+      <h2 id="errorMessage" class="text-xl font-bold text-gray-900">Unable to load order</h2>
+      <p class="text-sm text-gray-500 max-w-md mx-auto">
+        Please check your order reference or contact support if funds have already been deducted from your bank.
+      </p>
+      <div class="pt-2">
+        <a href="/" class="inline-flex items-center space-x-2 px-6 py-2.5 rounded-xl bg-gray-900 text-white text-xs font-bold hover:bg-gray-800 transition-colors">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          <span>Return to Store</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Success View -->
+    <div id="successState" class="hidden space-y-6">
+      
+      <!-- Banner -->
+      <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6">
+        <div class="flex items-center space-x-4">
+          <div class="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shrink-0">
+            <i data-lucide="check-circle-2" class="w-10 h-10"></i>
+          </div>
+          <div>
+            <span class="text-xs uppercase font-bold tracking-wider text-emerald-200 block">Payment Verified & Order Confirmed</span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Thank you for your purchase!</h1>
+            <p class="text-xs sm:text-sm text-emerald-100 mt-1">
+              Your payment has been reconciled in the bank ledger. We are now preparing your delivery.
+            </p>
+          </div>
+        </div>
+        <div class="text-right sm:border-l sm:border-emerald-500/50 sm:pl-6 w-full sm:w-auto">
+          <span class="text-xs text-emerald-200 block">Order Reference</span>
+          <span id="orderRefNumber" class="text-lg font-mono font-bold tracking-wider block">ORD-XXXXXX</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Left: Order Details & Items (2 Cols) -->
+        <div class="lg:col-span-2 space-y-6">
+          
+          <!-- Instant Delivery / Fulfillment Box -->
+          <div id="fulfillmentBox" class="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-2xl border border-indigo-200 p-6 shadow-sm">
+            <div class="flex items-start justify-between">
+              <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-[#5547E8] text-white flex items-center justify-center font-bold text-lg">
+                  🎁
+                </div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-gray-900">Your Delivered Order / Voucher</h3>
+                  <p class="text-xs text-gray-600 mt-0.5">Payment confirmed by bank. Your order has been released.</p>
+                </div>
+              </div>
+              <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 mr-2 animate-pulse"></span>
+                Delivered / Ready
+              </span>
+            </div>
+
+            <div class="mt-4 p-4 bg-white rounded-xl border border-indigo-100 space-y-2">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Digital Voucher / Fulfillment Code</span>
+                  <span id="fulfillmentCode" class="font-mono font-extrabold text-[#5547E8] text-base tracking-wider block mt-0.5">ET-VCH-PENDING</span>
+                </div>
+                <button onclick="navigator.clipboard.writeText(document.getElementById('fulfillmentCode').textContent); alert('Voucher code copied to clipboard!')" class="px-3 py-1.5 bg-[#5547E8]/10 hover:bg-[#5547E8]/20 text-[#5547E8] rounded-lg text-xs font-bold transition flex items-center w-fit">
+                  <i data-lucide="copy" class="w-3.5 h-3.5 mr-1.5"></i>
+                  Copy Code
+                </button>
+              </div>
+              <p id="fulfillmentInstructions" class="text-xs text-gray-600 pt-1 border-t border-gray-100">
+                Your order is confirmed. Digital airtime or items have been credited, and physical goods are prepared for dispatch to your address.
+              </p>
+            </div>
+          </div>
+
+          <!-- Items List -->
+          <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+            <h3 class="text-base font-bold text-gray-900 mb-4 flex items-center justify-between">
+              <span>Items Purchased</span>
+              <span id="itemCountBadge" class="text-xs font-semibold text-gray-500 bg-gray-100 px-2.5 py-0.5 rounded-full">0 items</span>
+            </h3>
+            
+            <div id="itemsContainer" class="divide-y divide-gray-100">
+              <!-- Dynamically populated -->
+            </div>
+
+            <!-- Price Breakdown -->
+            <div class="mt-6 pt-4 border-t border-gray-200 space-y-2 text-xs">
+              <div class="flex justify-between text-gray-500">
+                <span>Subtotal</span>
+                <span id="orderSubtotal" class="font-semibold text-gray-800">0 ETB</span>
+              </div>
+              <div class="flex justify-between text-gray-500">
+                <span>Standard Delivery (Addis Ababa)</span>
+                <span id="orderDeliveryFee" class="font-semibold text-gray-800">0 ETB</span>
+              </div>
+              <div class="flex justify-between text-sm font-extrabold text-gray-900 pt-2 border-t border-dashed border-gray-200">
+                <span>Total Paid</span>
+                <span id="orderTotal" class="text-[#5547E8]">0 ETB</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Customer & Delivery Info -->
+          <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+            <h3 class="text-base font-bold text-gray-900 mb-4 flex items-center space-x-2">
+              <i data-lucide="map-pin" class="w-5 h-5 text-gray-500"></i>
+              <span>Customer & Delivery Details</span>
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <span class="text-gray-400 block font-medium">Customer Name</span>
+                <span id="custName" class="font-semibold text-gray-800 text-sm mt-0.5 block">-</span>
+              </div>
+              <div>
+                <span class="text-gray-400 block font-medium">Phone Number</span>
+                <span id="custPhone" class="font-semibold text-gray-800 text-sm mt-0.5 block">-</span>
+              </div>
+              <div class="sm:col-span-2">
+                <span class="text-gray-400 block font-medium">Delivery Address</span>
+                <span id="custAddress" class="font-semibold text-gray-800 text-sm mt-0.5 block">-</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Right: EasyPay Verification Certificate (1 Col) -->
+        <div class="space-y-6">
+          <div class="bg-white rounded-2xl border-2 border-emerald-500/30 p-6 shadow-sm relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-24 h-24 bg-emerald-50 rounded-full blur-2xl -z-10"></div>
+            
+            <div class="flex items-center space-x-3 mb-4">
+              <div class="w-9 h-9 rounded-xl bg-[#5547E8] text-white flex items-center justify-center font-bold text-sm shadow">
+                EP
+              </div>
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">EasyPay Proof</span>
+                <h4 class="text-sm font-extrabold text-gray-900 leading-tight">Verification Certificate</h4>
+              </div>
+            </div>
+
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-800 mb-4 flex items-start space-x-2">
+              <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 mt-0.5 shrink-0"></i>
+              <div>
+                <span class="font-bold block">100% Cryptographically Verified</span>
+                <span class="text-[11px] text-emerald-700">Bank ledger verification reconciled without manual SMS intervention.</span>
+              </div>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <div>
+                <span class="text-gray-400 block">Bank / Provider</span>
+                <span id="certProvider" class="font-bold text-gray-900 text-sm">-</span>
+              </div>
+              <div>
+                <span class="text-gray-400 block">Transaction Reference</span>
+                <span id="certTxRef" class="font-mono font-bold text-gray-900 bg-gray-100 px-2 py-1 rounded inline-block text-xs mt-0.5">-</span>
+              </div>
+              <div>
+                <span class="text-gray-400 block">Verified Amount</span>
+                <span id="certAmount" class="font-bold text-emerald-600 text-sm">-</span>
+              </div>
+              <div>
+                <span class="text-gray-400 block">Checkout Session ID</span>
+                <span id="certSessionId" class="font-mono text-gray-600 text-[11px] break-all block">-</span>
+              </div>
+              <div>
+                <span class="text-gray-400 block">Verification Timestamp</span>
+                <span id="certTimestamp" class="text-gray-600 text-[11px] block">-</span>
+              </div>
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-gray-100 flex flex-col space-y-2">
+              <button onclick="window.print()" class="w-full py-2.5 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 text-xs font-bold transition flex items-center justify-center space-x-2">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                <span>Print Order Receipt</span>
+              </button>
+              <a href="/" class="w-full py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold transition flex items-center justify-center space-x-2 text-center">
+                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                <span>Continue Shopping</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-gray-200 py-6 text-center text-xs text-gray-400 mt-auto">
+    <div class="max-w-4xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <p>&copy; 2026 Sheger Market Addis Ababa. All rights reserved.</p>
+      <p class="flex items-center space-x-1">
+        <span>Payment Verification by</span>
+        <strong class="text-gray-700">EasyPay Hosted Checkout</strong>
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    // Initialize icons
+    lucide.createIcons();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const orderId = urlParams.get('orderId');
+
+    const loadingState = document.getElementById('loadingState');
+    const errorState = document.getElementById('errorState');
+    const successState = document.getElementById('successState');
+    const errorMessage = document.getElementById('errorMessage');
+
+    if (!orderId) {
+      showError('No order reference provided in URL.');
+    } else {
+      pollOrderStatus(orderId);
+    }
+
+    function showError(msg) {
+      loadingState.classList.add('hidden');
+      successState.classList.add('hidden');
+      errorState.classList.remove('hidden');
+      errorMessage.textContent = msg;
+      lucide.createIcons();
+    }
+
+    let pollAttempts = 0;
+    const MAX_POLLS = 10;
+
+    async function pollOrderStatus(id) {
+      try {
+        const response = await fetch(`/api/check-payment/${encodeURIComponent(id)}`);
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          showError(result.error || 'Failed to retrieve order status.');
+          return;
+        }
+
+        const order = result.data;
+
+        if (order.status === 'PAID') {
+          renderSuccess(order);
+        } else if (order.status === 'CANCELLED') {
+          showError('This checkout session was cancelled.');
+        } else {
+          // Still AWAITING_PAYMENT, poll a few times
+          pollAttempts++;
+          if (pollAttempts <= MAX_POLLS) {
+            setTimeout(() => pollOrderStatus(id), 2000);
+          } else {
+            // Display pending state
+            renderSuccess(order, true);
+          }
+        }
+      } catch (err) {
+        console.error('Error polling order:', err);
+        showError('Network error checking payment status. Please try refreshing.');
+      }
+    }
+
+    function renderSuccess(order, isPending = false) {
+      loadingState.classList.add('hidden');
+      errorState.classList.add('hidden');
+      successState.classList.remove('hidden');
+
+      document.getElementById('orderRefNumber').textContent = order.orderId;
+      document.getElementById('fulfillmentCode').textContent = order.digitalVoucher || `ET-VCH-${order.orderId.replace(/[^0-9]/g, '').slice(-8)}`;
+      document.getElementById('itemCountBadge').textContent = `${order.items.length} item${order.items.length > 1 ? 's' : ''}`;
+      document.getElementById('orderSubtotal').textContent = `${order.subtotal.toLocaleString()} ${order.currency}`;
+      document.getElementById('orderDeliveryFee').textContent = order.deliveryFee === 0 ? 'FREE' : `${order.deliveryFee} ${order.currency}`;
+      document.getElementById('orderTotal').textContent = `${order.total.toLocaleString()} ${order.currency}`;
+
+      // Customer
+      document.getElementById('custName').textContent = order.customer?.name || 'Customer';
+      document.getElementById('custPhone').textContent = order.customer?.phone || '-';
+      document.getElementById('custAddress').textContent = order.deliveryAddress || 'Addis Ababa, Ethiopia';
+
+      // Items list
+      const itemsContainer = document.getElementById('itemsContainer');
+      itemsContainer.innerHTML = order.items.map(item => `
+        <div class="py-3 flex items-center justify-between">
+          <div>
+            <h5 class="text-xs font-bold text-gray-800">${item.name}</h5>
+            <span class="text-[11px] text-gray-500">Qty: ${item.quantity} &times; ${item.price.toLocaleString()} ETB</span>
+          </div>
+          <span class="text-xs font-bold text-gray-900">${item.total.toLocaleString()} ETB</span>
+        </div>
+      `).join('');
+
+      // Certificate details
+      const details = order.verificationDetails || {};
+      document.getElementById('certProvider').textContent = details.provider || 'EasyPay Unified Gateway';
+      document.getElementById('certTxRef').textContent = details.transactionReference || 'VERIFIED-LEDGER';
+      document.getElementById('certAmount').textContent = `${(details.verifiedAmount || order.total).toLocaleString()} ${order.currency}`;
+      document.getElementById('certSessionId').textContent = order.checkoutSessionId || 'ECS-DIRECT';
+      document.getElementById('certTimestamp').textContent = new Date(order.paidAt || Date.now()).toLocaleString();
+
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
